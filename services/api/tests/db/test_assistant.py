@@ -126,7 +126,7 @@ def test_lookups_cannot_reach_another_project_or_org(api, world, analysed, model
     assert all(set(t) == {"error"} for t in m.tool_results), m.tool_results  # nothing but an error came back
 
 
-@pytest.mark.parametrize("who,status", [("admin", 200), ("analyst", 200), ("researcher", 403), ("viewer", 403)])
+@pytest.mark.parametrize("who,status", [("admin", 200), ("analyst", 200), ("viewer", 403)])
 def test_only_admins_and_analysts_may_ask(api, world, model, who, status):
     model([{"content": "Hello."}])
     assert ask(api, world, who, "hello").status_code == status
@@ -153,7 +153,7 @@ def test_wording_guard_and_log_is_append_only(api, world, analysed, model):
 def test_log_visible_to_admins_and_analysts_only(api, world, analysed, model, conn):
     model([{"content": "Hello."}])
     qid = ask(api, world, "analyst", "hello").json()["id"]
-    for who, n in (("admin", 1), ("analyst", 1), ("researcher", 0), ("viewer", 0)):
+    for who, n in (("admin", 1), ("analyst", 1), ("viewer", 0)):
         with as_user(conn, world.a.users[who]) as c:
             got = c.execute("SELECT count(*) AS n FROM public.assistant_queries WHERE id=%s", (qid,)).fetchone()["n"]
         assert got == n, who

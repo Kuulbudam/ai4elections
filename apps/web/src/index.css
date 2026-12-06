@@ -627,3 +627,6 @@ button.google:hover { background: var(--wash, rgba(0,0,0,0.03)); }
 .auth-switch .text-link { font-size: inherit; }
 .field-head .text-link { justify-self: end; }
 .field-hint { margin: 2px 0 0; font-size: 0.85rem; color: var(--granite); }
+.text-link.danger { color: var(--bad); }
+.delete-confirm { display: grid; gap: 8px; max-width: 320px; }
+.delete-confirm .row { display: flex; align-items: center; gap: 12px; }

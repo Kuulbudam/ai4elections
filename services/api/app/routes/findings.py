@@ -1,7 +1,7 @@
 """Review decisions and claims (openapi.yaml). Reads go through the Data API under RLS (ADR-0008).
 
 Permissions follow the master prompt 5.1 table and are checked here AND in the database:
-reviews by admin/analyst; claims by admin/analyst/researcher (always start unverified);
+reviews by admin/analyst; claims by admin/analyst (always start unverified);
 verification by an admin/analyst who did not create the claim, with evidence attached.
 """
 
@@ -37,8 +37,8 @@ from app.escalation import service as esc
 router = APIRouter()
 
 REVIEWERS = {"admin", "analyst"}
-CONTRIBUTORS = {"admin", "analyst", "researcher"}
-ALL_ROLES = {"admin", "analyst", "researcher", "viewer", "coordinator"}
+CONTRIBUTORS = {"admin", "analyst"}
+ALL_ROLES = {"admin", "analyst", "viewer", "coordinator"}
 SEV_RANK = {"very_high": 5, "high": 4, "medium": 3, "low": 2, "info": 1}
 
 _SELECT = """
@@ -120,7 +120,11 @@ def list_findings(
     user: CurrentUser = Depends(rate_limited_user),
     db: psycopg.Connection = Depends(get_db),
 ) -> Any:
-    p = row_or_404(db.execute("SELECT id, org_id FROM public.projects WHERE id = %s", (str(project_id),)).fetchone())
+    p = row_or_404(
+        db.execute(
+            "SELECT id, org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL", (str(project_id),)
+        ).fetchone()
+    )
     authorize(db, str(p["org_id"]), user, ALL_ROLES)
     filters = {"category": category, "indicator": indicator, "severity": severity, "confidence": confidence,
                "review_status": review_status, "state": state, "lga": lga, "ward": ward}  # fmt: skip
@@ -260,7 +264,9 @@ def create_claim(
     if (cached := idempotency.replay(db, user.id, idempotency_key, "POST /claims", body)) is not None:
         return cached
     p = row_or_404(
-        db.execute("SELECT id, org_id FROM public.projects WHERE id = %s", (str(body.project_id),)).fetchone()
+        db.execute(
+            "SELECT id, org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL", (str(body.project_id),)
+        ).fetchone()
     )
     org = str(p["org_id"])
     authorize(db, org, user, CONTRIBUTORS)

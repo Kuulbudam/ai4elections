@@ -125,10 +125,10 @@ def test_cannot_update_other_org_project(world, conn):
 ALLOWED = {
     "manage_members": {"admin"},
     "create_project": {"admin"},
-    "save_mapping_template": {"admin", "analyst"},
-    "add_note": {"admin", "analyst", "researcher"},
-    "record_allegation": {"admin", "analyst", "researcher"},
-    "review_decision": {"admin", "analyst"},
+    "save_mapping_template": {"admin", "analyst", "analyst2"},
+    "add_note": {"admin", "analyst", "analyst2"},
+    "record_allegation": {"admin", "analyst", "analyst2"},
+    "review_decision": {"admin", "analyst", "analyst2"},
     "archive_version": {"admin"},
 }
 
@@ -208,7 +208,7 @@ def test_allegation_cannot_be_created_as_verified(world, conn):
 
 def test_claim_creator_cannot_verify_own_claim(world, conn):
     claim = world.a.rows["claims"]
-    creator = world.a.users["researcher"]
+    creator = world.a.users["analyst2"]
     with pytest.raises(errors.CheckViolation):
         with as_service(conn) as c:
             c.execute(

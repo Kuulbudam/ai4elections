@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import AuthLayout from '../components/AuthLayout'
+import { api, ApiError } from '../lib/api'
 import { getSupabase } from '../lib/supabase'
 
 function codeError(message: string | undefined): string {
@@ -40,6 +41,76 @@ function CodeForm({ onSubmit, busy, error }: { onSubmit: (code: string) => void;
         {busy ? 'Verifying…' : 'Verify'}
       </button>
     </form>
+  )
+}
+
+/** Two-step by email: a 6-digit code is sent to the account's address as soon as this screen opens. */
+export function EmailCode({ hasApp }: { hasApp: boolean }) {
+  const { refreshAal } = useAuth()
+  const [useApp, setUseApp] = useState(false)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [wait, setWait] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const started = useRef(false)
+
+  async function send() {
+    setError(null)
+    try {
+      const r = await api<{ sent_to: string; expires_in_seconds: number }>('POST', '/two-step/email-code')
+      setSentTo(r.sent_to)
+      setWait(60)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not send the code. Try again.')
+      if (e instanceof ApiError && e.status === 429) setWait(60)
+    }
+  }
+
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    void send()
+  }, [])
+
+  useEffect(() => {
+    if (wait <= 0) return
+    const t = setTimeout(() => setWait((w) => w - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
+
+  async function verify(code: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      await api('POST', '/two-step/email-code/verify', { code })
+      await refreshAal()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'That didn’t work. Try again.')
+    }
+    setBusy(false)
+  }
+
+  if (useApp) return <TwoStepChallenge />
+  return (
+    <TwoStepShell
+      title="Check your email"
+      intro={sentTo ? `We sent a 6-digit code to ${sentTo}. It works for 10 minutes.` : 'Sending a 6-digit code to your email…'}
+    >
+      <CodeForm onSubmit={(c) => void verify(c)} busy={busy} error={error} />
+      <p className="small">
+        <button type="button" className="text-link" onClick={() => void send()} disabled={wait > 0}>
+          {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+        </button>
+        {hasApp && (
+          <>
+            {' · '}
+            <button type="button" className="text-link" onClick={() => setUseApp(true)}>
+              Use your authenticator app
+            </button>
+          </>
+        )}
+      </p>
+    </TwoStepShell>
   )
 }
 

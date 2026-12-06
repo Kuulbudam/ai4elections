@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.contracts.models import Error, Health
 from app.routes import (
+    account,
     areas,
     assistant,
     collation,
@@ -120,6 +121,7 @@ app.include_router(escalations.router)
 app.include_router(field.router)
 app.include_router(live.router)
 app.include_router(summary.router)
+app.include_router(account.router)
 
 
 @app.get("/health", response_model=Health)

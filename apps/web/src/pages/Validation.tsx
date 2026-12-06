@@ -27,7 +27,7 @@ type Rule = { rule_id: string; definition: { severity: string; description: stri
 type IssueRow = { id: string; rule_id: string; severity: string; source_row_number: number | null; source_column: string | null; original_value: string | null; message: string }
 
 const PAGE = 50
-const RUNNERS = ['admin', 'analyst', 'researcher']
+const RUNNERS = ['admin', 'analyst']
 
 export default function Validation() {
   const { versionId = '' } = useParams()

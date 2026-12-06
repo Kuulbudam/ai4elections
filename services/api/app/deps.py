@@ -124,12 +124,19 @@ def client_ip(request: Request) -> str:
     return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "unknown")
 
 
-def rate_limited_user(
-    request: Request,
-    user: CurrentUser = Depends(current_user),
-    db: psycopg.Connection = Depends(get_db),
-) -> CurrentUser:
-    """Authenticated user, after per-user and per-IP rate limits (shared across instances via Postgres)."""
+def email_code_verified(db: psycopg.Connection, user: CurrentUser) -> bool:
+    """Has this sign-in session passed an emailed two-step code that has not expired?"""
+    if not user.session_id:
+        return False
+    row = db.execute(
+        """SELECT 1 FROM app.two_step_sessions
+            WHERE session_id::text = %s AND user_id = %s AND expires_at > now()""",
+        (user.session_id, user.id),
+    ).fetchone()
+    return row is not None
+
+
+def _rate_limit(request: Request, db: psycopg.Connection, user: CurrentUser) -> None:
     for key, limit in (
         (f"user:{user.id}", USER_LIMIT_PER_MIN),
         (f"ip:{client_ip(request)}", IP_LIMIT_PER_MIN),
@@ -137,6 +144,27 @@ def rate_limited_user(
         ok = db.execute("SELECT app.rate_limit_hit(%s, %s, 60) AS ok", (key, limit)).fetchone()["ok"]
         if not ok:
             raise HTTPException(status_code=429, detail="Too many requests. Wait a minute and try again.")
+
+
+def rate_limited_user(
+    request: Request,
+    user: CurrentUser = Depends(current_user),
+    db: psycopg.Connection = Depends(get_db),
+) -> CurrentUser:
+    """Signed-in user who has completed two-step, after per-user and per-IP rate limits (shared via Postgres)."""
+    if not user.two_step and not email_code_verified(db, user):
+        raise HTTPException(status_code=401, detail="Complete two-step verification to continue")
+    _rate_limit(request, db, user)
+    return user
+
+
+def password_user(
+    request: Request,
+    user: CurrentUser = Depends(current_user),
+    db: psycopg.Connection = Depends(get_db),
+) -> CurrentUser:
+    """Signed in, two-step not needed yet. Only for the endpoints that carry out two-step itself."""
+    _rate_limit(request, db, user)
     return user
 
 

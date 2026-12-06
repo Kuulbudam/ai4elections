@@ -24,7 +24,7 @@ from app.field import payloads
 
 router = APIRouter()
 REPORTERS = {"field_agent", "admin", "coordinator"}
-READERS = {"admin", "analyst", "researcher", "viewer", "coordinator", "field_agent"}
+READERS = {"admin", "analyst", "viewer", "coordinator", "field_agent"}
 _COLS = """id::text AS id, project_id::text AS project_id, client_id, kind, pu_code, state, lga, ward, payload,
            severity, sheet_id::text AS sheet_id, captured_at, received_at, lat, lng, accuracy_m,
            agent_id::text AS agent_id"""
@@ -35,7 +35,8 @@ def _code(v: str) -> str:
 
 
 def _project(db: psycopg.Connection, project_id: str) -> dict[str, Any]:
-    return row_or_404(db.execute("SELECT id::text AS id, org_id::text AS org_id FROM public.projects WHERE id = %s",
+    return row_or_404(db.execute("SELECT id::text AS id, org_id::text AS org_id "
+                                 "FROM public.projects WHERE id = %s AND deleted_at IS NULL",
                                  (project_id,)).fetchone())  # fmt: skip
 
 

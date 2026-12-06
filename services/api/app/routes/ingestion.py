@@ -49,7 +49,7 @@ log = logging.getLogger("ai4e.api")
 router = APIRouter()
 
 UPLOADERS = {"admin", "analyst"}
-ALL_ROLES = {"admin", "analyst", "researcher", "viewer", "coordinator"}
+ALL_ROLES = {"admin", "analyst", "viewer", "coordinator"}
 REQUIRED_FIELDS = [
     "pu_code", "state", "lga", "ward", "registered_voters", "accredited_voters", "valid_votes",
 ]  # fmt: skip
@@ -82,7 +82,8 @@ def create_upload(
 
     project = row_or_404(
         db.execute(
-            "SELECT id, org_id, archived_at FROM public.projects WHERE id = %s", (str(body.project_id),)
+            "SELECT id, org_id, archived_at FROM public.projects WHERE id = %s AND deleted_at IS NULL",
+            (str(body.project_id),),
         ).fetchone()
     )
     org_id, project_id = str(project["org_id"]), str(project["id"])
@@ -308,7 +309,7 @@ def save_mapping(
 
 # --------------------------------------------------------------------------- POST /jobs
 
-RUNNERS = {"admin", "analyst", "researcher"}
+RUNNERS = {"admin", "analyst"}
 
 
 @router.post("/jobs", response_model=Job, status_code=202)

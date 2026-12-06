@@ -150,7 +150,7 @@ describe('members', () => {
   }
 
   it('hides member management from non-admins', async () => {
-    setSupabaseForTests(membersClient('researcher') as never)
+    setSupabaseForTests(membersClient('viewer') as never)
     window.history.pushState({}, '', '/orgs/o1/members')
     render(<App />)
     expect(await screen.findByText('Org One: members')).toBeTruthy()

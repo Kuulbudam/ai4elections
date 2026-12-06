@@ -83,7 +83,7 @@ def test_claims_are_labelled(api, world, run_id):
         ).fetchone()[0]
     api.post("/claims", json={"project_id": world.a.rows["projects"], "finding_id": fid,
                               "statement": "An observer says counting started at night."},
-             headers=H(world.a.users["researcher"]))  # fmt: skip
+             headers=H(world.a.users["analyst2"]))  # fmt: skip
     r = make(api, world, run_id).json()
     md = api.get(f"/reports/{r['id']}/export", params={"format": "md"}, headers=H(world.a.users["analyst"])).text
     assert "**UNVERIFIED ALLEGATION**: An observer says counting started at night." in md
@@ -96,14 +96,14 @@ def test_reports_are_immutable(api, world, run_id):
             c.execute(sql, (rid,))
 
 
-@pytest.mark.parametrize("who,status", [("admin", 201), ("analyst", 201), ("researcher", 403), ("viewer", 403)])
+@pytest.mark.parametrize("who,status", [("admin", 201), ("analyst", 201), ("viewer", 403)])
 def test_generate_permissions(api, world, run_id, who, status):
     assert make(api, world, run_id, who=who).status_code == status
 
 
 def test_export_permissions_and_other_org(api, world, run_id):
     rid = make(api, world, run_id).json()["id"]
-    for who, code in (("researcher", 403), ("viewer", 403)):
+    for who, code in (("viewer", 403),):
         assert (
             api.get(f"/reports/{rid}/export", params={"format": "csv"}, headers=H(world.a.users[who])).status_code
             == code

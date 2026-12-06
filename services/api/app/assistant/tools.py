@@ -69,7 +69,7 @@ def _pct(x: Any) -> float | None:
 
 def project_overview(ctx: Ctx) -> dict[str, Any]:
     p = ctx.db.execute(
-        "SELECT election_name, election_year, country, election_level FROM public.projects WHERE id = %s",
+        "SELECT election_name, election_year, country, election_level FROM public.projects WHERE id = %s AND deleted_at IS NULL",
         (ctx.project_id,),
     ).fetchone()
     vs = ctx.db.execute(

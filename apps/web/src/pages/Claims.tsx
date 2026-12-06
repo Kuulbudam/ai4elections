@@ -48,7 +48,7 @@ export default function Claims() {
   }, [load])
 
   const canReview = role === 'admin' || role === 'analyst'
-  const canContribute = canReview || role === 'researcher'
+  const canContribute = canReview
   const who = (id: string | null) => (id ? (people[id] ?? 'a member') : 'system')
 
   return (

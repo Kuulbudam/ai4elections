@@ -104,9 +104,9 @@ describe('data assistant page', () => {
     localStorage.removeItem('ai4e.answerLanguage')
   })
 
-  it('tells researchers it is for admins and analysts, and says when it is not set up', async () => {
+  it('tells viewers it is for admins and analysts, and says when it is not set up', async () => {
     stub(true)
-    setSupabaseForTests(client('researcher') as never)
+    setSupabaseForTests(client('viewer') as never)
     render(<App />)
     expect(await screen.findByText('Ask the data is for admins and analysts.')).toBeTruthy()
     expect(screen.queryByRole('form', { name: 'Ask a question' })).toBeNull()

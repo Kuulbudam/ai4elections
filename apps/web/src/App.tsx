@@ -14,7 +14,7 @@ import Profile from './pages/Profile'
 import ProjectOverview from './pages/ProjectOverview'
 import Projects from './pages/Projects'
 import SignIn from './pages/SignIn'
-import { TwoStepChallenge, TwoStepEnrol } from './pages/TwoStep'
+import { EmailCode, TwoStepChallenge, TwoStepEnrol } from './pages/TwoStep'
 import Upload from './pages/Upload'
 import Validation from './pages/Validation'
 import Analysis from './pages/Analysis'
@@ -88,7 +88,10 @@ function Shell() {
   }
   if (loading) return <p className="muted center">Loading…</p>
   if (!session) return <SignIn />
-  if (aal.current !== 'aal2') return aal.next === 'aal2' ? <TwoStepChallenge /> : <TwoStepEnrol />
+  if (aal.current !== 'aal2' && !aal.email) {
+    if (aal.emailCodes) return <EmailCode hasApp={aal.next === 'aal2'} />
+    return aal.next === 'aal2' ? <TwoStepChallenge /> : <TwoStepEnrol />
+  }
 
   return (
     <BrowserRouter>

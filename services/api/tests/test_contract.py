@@ -10,7 +10,7 @@ from openapi_spec_validator import validate
 
 CONTRACTS = Path(__file__).resolve().parents[3] / "packages" / "contracts"
 SPEC = yaml.safe_load((CONTRACTS / "openapi.yaml").read_text())
-ROLES = {"admin", "analyst", "researcher", "viewer", "coordinator", "field_agent"}
+ROLES = {"admin", "analyst", "viewer", "coordinator", "field_agent"}
 REQUIRED_PATHS = {
     ("post", "/uploads"),
     ("post", "/dataset-versions/{id}/finalize"),
@@ -50,13 +50,13 @@ def test_operation_conventions(method, path, op):
     assert roles and set(roles) <= ROLES, "every protected operation documents its roles"
     codes = set(op["responses"])
     assert {"401", "403", "429", "500"} <= codes, "auth, rate-limit and internal errors documented"
-    if method == "post":
+    if method == "post" and not op.get("x-signed-in-only"):  # two-step steps: a code is used once by nature
         assert op.get("x-idempotent") is True
 
 
-def test_review_roles_exclude_researcher_and_viewer():
+def test_review_roles_exclude_viewer():
     roles = SPEC["paths"]["/findings/{id}/reviews"]["post"]["x-required-roles"]
-    assert "researcher" not in roles and "viewer" not in roles
+    assert "viewer" not in roles
 
 
 def test_upload_size_limit_is_25_mib():

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { friendlyError, getSupabase, type Role } from '../lib/supabase'
 
 import { areaLabel, LEVELS, type Assignment } from '../lib/areas'
+import { notifyMember } from '../lib/notify'
 
 /** A coordinator's state / LGA / ward, or a field agent's polling units; admins add and remove them. */
 export default function AreaCell({ orgId, me, member, areas, canEdit, onChange }: {
@@ -28,9 +29,10 @@ export default function AreaCell({ orgId, me, member, areas, canEdit, onChange }
       org_id: orgId, user_id: member.user_id, level, created_by: me, state: f.state.trim(),
       lga: need.lga ? f.lga.trim() : null, ward: need.ward ? f.ward.trim() : null, pu_code: need.pu_code ? f.pu_code.trim() : null,
     }  // prettier-ignore
-    const { error: err } = await getSupabase()!.from('area_assignments').insert(row)
+    const { data, error: err } = await getSupabase()!.from('area_assignments').insert(row).select('id').single()
     if (err) return setError(friendlyError(err))
     setF({ state: f.state, lga: f.lga, ward: f.ward, pu_code: '' })
+    if (data) void notifyMember(orgId, member.user_id, data.id as string)
     await onChange()
   }
   async function remove(id: string) {

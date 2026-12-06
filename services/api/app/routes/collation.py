@@ -23,7 +23,7 @@ from app.deps import act_as, authorize, get_db, rate_limited_user, row_or_404
 
 router = APIRouter()
 RUNNERS = {"admin", "analyst"}
-READERS = {"admin", "analyst", "researcher", "viewer", "coordinator"}
+READERS = {"admin", "analyst", "viewer", "coordinator"}
 _COLS = """id, project_id, dataset_version_id, filename, sha256, summary, skipped, areas, finding_ids, created_at,
            created_by, org_id"""
 
@@ -117,7 +117,11 @@ def list_checks(
     user: CurrentUser = Depends(rate_limited_user),
     db: psycopg.Connection = Depends(get_db),
 ) -> Any:
-    p = row_or_404(db.execute("SELECT org_id FROM public.projects WHERE id = %s", (str(project_id),)).fetchone())
+    p = row_or_404(
+        db.execute(
+            "SELECT org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL", (str(project_id),)
+        ).fetchone()
+    )
     authorize(db, str(p["org_id"]), user, READERS)
     rows = db.execute(
         f"SELECT {_COLS} FROM public.collation_checks WHERE project_id = %s ORDER BY created_at DESC LIMIT 100",  # noqa: S608

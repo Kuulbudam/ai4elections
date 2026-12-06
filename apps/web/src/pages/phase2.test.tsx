@@ -68,6 +68,22 @@ describe('projects', () => {
     expect(await screen.findByText(/No projects yet/)).toBeTruthy()
     expect(screen.queryByRole('form', { name: 'Create project' })).toBeNull()
   })
+
+  it('lets an admin delete a project after typing its name', async () => {
+    const project = { id: 'p1', election_name: 'Practice run', election_year: 2027, country: 'Nigeria', election_level: 'other', archived_at: null }
+    const sb = client({ memberships: { role: 'admin' }, organisations: { name: 'Org' }, projects: [project] })
+    sb.rpc.mockResolvedValue({ error: null })
+    setSupabaseForTests(sb as never)
+    window.history.pushState({}, '', '/orgs/o1/projects')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    const go = screen.getByRole('button', { name: 'Delete project' }) as HTMLButtonElement
+    expect(go.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/to delete it/), { target: { value: 'Practice run' } })
+    expect(go.disabled).toBe(false)
+    fireEvent.click(go)
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('delete_project', { p_project: 'p1', p_confirm_name: 'Practice run' }))
+  })
 })
 
 describe('upload flow', () => {
