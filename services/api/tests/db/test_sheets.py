@@ -70,10 +70,27 @@ def b64(png: bytes) -> str:
     return base64.b64encode(png).decode()
 
 
-def upload(api, world, vid, who="researcher", fig=None, key=None):
+_AGENTS: dict[str, str] = {}
+
+
+def field_agent(world) -> str:
+    """A field agent at the polling unit of the first data row (only field agents upload sheets)."""
+    if world.dsn not in _AGENTS:
+        from .test_hierarchy import assign, member
+
+        uid = member(world, "field_agent")
+        fig = figures_from_csv(1)
+        assign(world, uid, "polling_unit", fig.get("state") or "S1", fig.get("lga") or "L1", fig.get("ward") or "W1",
+               fig.get("pu_code") or "PU1")  # fmt: skip
+        _AGENTS[world.dsn] = uid
+    return _AGENTS[world.dsn]
+
+
+def upload(api, world, vid, who=None, fig=None, key=None):
     body = {"project_id": world.a.rows["projects"], "dataset_version_id": vid,
             "image_base64": b64(render(fig or figures_from_csv(1)))}  # fmt: skip
-    return api.post("/sheets", json=body, headers=H(world.a.users[who], key or str(uuid.uuid4())))
+    uid = world.a.users[who] if who else field_agent(world)
+    return api.post("/sheets", json=body, headers=H(uid, key or str(uuid.uuid4())))
 
 
 def q(world, sql, *args):
@@ -150,7 +167,7 @@ def test_arithmetic_failure_flags_even_when_data_matches(api, world, validated, 
     s = upload(api, world, validated, fig=fig).json()
     figures = dict(s["reading"]["figures"], total_cast=fig["total_cast"] + 40, accredited_voters=fig["total_cast"])
     done = api.post(f"/sheets/{s['id']}/confirm", json={"figures": figures},
-                    headers=H(world.a.users["researcher"], str(uuid.uuid4()))).json()  # fmt: skip
+                    headers=H(world.a.users["analyst2"], str(uuid.uuid4()))).json()  # fmt: skip
     checks = {x["id"]: x for x in done["checks"]}
     assert checks["sheet_total"]["ok"] is False and checks["sheet_over_accredited"]["ok"] is False
     assert checks["sheet_vs_data"]["ok"] is False  # total and accredited now differ from the data too
@@ -183,15 +200,16 @@ def test_codes_match_however_they_are_written(api, world, validated, vision):
 
 def test_permissions_and_bad_input(api, world, validated, vision):
     vision(ai_reply(figures_from_csv(1)))
-    assert upload(api, world, validated, who="viewer").status_code == 403
     body = {"project_id": world.b.rows["projects"], "dataset_version_id": validated, "image_base64": "A" * 200}
     assert api.post("/sheets", json=body, headers=H(world.b.users["admin"])).status_code == 404
     bad = {"project_id": world.a.rows["projects"], "dataset_version_id": validated,
            "image_base64": base64.b64encode(b"%PDF" * 100).decode()}  # fmt: skip
-    r = api.post("/sheets", json=bad, headers=H(world.a.users["analyst"]))
+    r = api.post("/sheets", json=bad, headers=H(field_agent(world)))
     assert r.status_code == 400 and "photo" in r.json()["message"]
     unvalidated = dict(bad, dataset_version_id=world.a.rows["dataset_versions"])
-    assert api.post("/sheets", json=unvalidated, headers=H(world.a.users["analyst"])).status_code == 409
+    assert api.post("/sheets", json=unvalidated, headers=H(field_agent(world))).status_code == 409
+    for who in ("admin", "analyst", "viewer"):
+        assert upload(api, world, validated, who=who).status_code == 403, "only field agents upload sheets"
     s = upload(api, world, validated).json()
     dup = dict(s["reading"]["figures"], party_votes=[{"party": "PA", "votes": 1}, {"party": "pa", "votes": 2}])
     r = api.post(f"/sheets/{s['id']}/confirm", json={"figures": dup}, headers=H(world.a.users["analyst"]))
@@ -242,3 +260,19 @@ def test_sheet_findings_appear_in_the_run_queue_and_in_reports(api, world, inges
     md = api.get(f"/reports/{rep['id']}/export", params={"format": "md"}, headers=H(world.a.users["analyst"])).text
     assert "## Cross-checks: result sheets and collation" in md and fig["pu_code"] in md
     assert "party scores do not add up" in md
+
+
+def test_admins_and_area_coordinators_hear_about_a_new_sheet(api, world, validated, vision):
+    from .test_hierarchy import assign, member
+
+    fig = figures_from_csv(1)
+    vision(ai_reply(fig))
+    ward = member(world, "coordinator")
+    assign(world, ward, "ward", fig["state"], fig["lga"], fig["ward"])
+    elsewhere = member(world, "coordinator")
+    assign(world, elsewhere, "ward", fig["state"], fig["lga"], "Another ward")
+    s = upload(api, world, validated, fig=fig).json()
+    got = {r["user_id"] for r in q(world, "SELECT user_id::text AS user_id FROM public.notifications "
+                                          "WHERE kind = 'sheet_uploaded' AND link LIKE %s", f"%{s['id']}")}  # fmt: skip
+    assert world.a.users["admin"] in got and ward in got
+    assert elsewhere not in got and field_agent(world) not in got

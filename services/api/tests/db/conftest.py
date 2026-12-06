@@ -26,7 +26,7 @@ from app.storage import MemoryStorage
 
 DSN = os.environ.get("TEST_DATABASE_URL")
 REPO = Path(__file__).resolve().parents[4]
-ROLES = ("admin", "analyst", "researcher", "viewer")
+ROLES = ("admin", "analyst", "analyst2", "viewer")
 
 TENANT_TABLES = [
     "memberships", "projects", "data_sources", "datasets", "dataset_versions", "raw_rows", "result_records",
@@ -94,8 +94,8 @@ def _seed_org(conn, org: Org) -> None:
     }
     with as_user(conn, admin, commit=True) as c:
         org.id = str(c.execute("SELECT public.create_organisation(%s) AS id", (org.name,)).fetchone()["id"])
-        for role in ("analyst", "researcher", "viewer"):
-            c.execute("SELECT public.add_member(%s, %s, %s)", (org.id, emails[role], role))
+        for key in ("analyst", "analyst2", "viewer"):  # analyst2: a second analyst, so claims can be cross-checked
+            c.execute("SELECT public.add_member(%s, %s, %s)", (org.id, emails[key], key.rstrip("2")))
         org.rows["projects"] = str(
             c.execute(
                 """INSERT INTO public.projects (org_id, election_name, election_year, country, election_level,
@@ -233,26 +233,26 @@ def _seed_org(conn, org: Org) -> None:
                 (org.id, r["findings"], org.users["analyst"]),
             ).fetchone()["id"]
         )
-    with as_user(conn, org.users["researcher"], commit=True) as c:
+    with as_user(conn, org.users["analyst2"], commit=True) as c:
         r["investigation_notes"] = str(
             c.execute(
                 "INSERT INTO public.investigation_notes (org_id, finding_id, body, author_id) "
                 "VALUES (%s,%s,'Checked peer group.',%s) RETURNING id",
-                (org.id, r["findings"], org.users["researcher"]),
+                (org.id, r["findings"], org.users["analyst2"]),
             ).fetchone()["id"]
         )
         r["claims"] = str(
             c.execute(
                 "INSERT INTO public.claims (org_id, project_id, finding_id, statement, created_by) "
                 "VALUES (%s,%s,%s,'An observer reported a late count here.',%s) RETURNING id",
-                (org.id, pid, r["findings"], org.users["researcher"]),
+                (org.id, pid, r["findings"], org.users["analyst2"]),
             ).fetchone()["id"]
         )
         r["claim_evidence"] = str(
             c.execute(
                 "INSERT INTO public.claim_evidence (org_id, claim_id, kind, description, url, added_by) "
                 "VALUES (%s,%s,'link','Observer note','https://example.org/note',%s) RETURNING id",
-                (org.id, r["claims"], org.users["researcher"]),
+                (org.id, r["claims"], org.users["analyst2"]),
             ).fetchone()["id"]
         )
     r["memberships"] = str(
@@ -326,7 +326,10 @@ def api(world, monkeypatch):
         uid = request.headers.get("X-Test-User")
         if not uid:
             raise HTTPException(status_code=401, detail="Missing or invalid access token")
-        return auth.CurrentUser(id=uid, email=None, claims={})
+        aal = request.headers.get("X-Test-Aal", "aal2")
+        sid = request.headers.get("X-Test-Session")
+        claims = {"aal": aal, **({"session_id": sid} if sid else {})}
+        return auth.CurrentUser(id=uid, email=None, claims=claims, two_step=aal == "aal2")
 
     app.dependency_overrides[deps.get_db] = db
     app.dependency_overrides[deps.get_storage] = lambda: storage

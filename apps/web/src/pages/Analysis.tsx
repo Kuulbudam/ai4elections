@@ -52,7 +52,7 @@ type FindingRow = {
 }
 
 const PAGE = 50
-const RUNNERS = ['admin', 'analyst', 'researcher']
+const RUNNERS = ['admin', 'analyst']
 const LABEL: Record<Indicator, string> = { turnout_rate: 'Turnout', leading_party_share: 'Winning share' }
 const SEV: Record<string, string> = { medium: 'Medium', high: 'High', very_high: 'Very high' }
 const REASON: Record<string, string> = {

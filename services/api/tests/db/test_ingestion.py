@@ -153,7 +153,7 @@ def test_retrying_ingest_never_duplicates_rows(api, world):
 # ------------------------------------------------------------------ permissions
 
 
-@pytest.mark.parametrize("role", ["researcher", "viewer"])
+@pytest.mark.parametrize("role", ["viewer"])
 def test_only_admin_and_analyst_can_upload(api, world, role):
     assert start_upload(api, world, SMALL, role=role).status_code == 403
 
@@ -318,17 +318,6 @@ def test_mapping_reports_missing_and_duplicate_assignments(api, world):
     assert any(i["rule_id"] == "V002" and "'LGA'" in i["message"] for i in issues)
     assert any(i["rule_id"] == "V002" and "PA is used twice" in i["message"] for i in issues)
     assert any(i["rule_id"] == "V001" and "'Nope' does not exist" in i["message"] for i in issues)
-
-
-def test_researcher_cannot_save_mapping(api, world):
-    up, _ = upload_and_finalize(api, world, SMALL)
-    drain(world)
-    r = api.put(
-        f"/dataset-versions/{up['dataset_version_id']}/mapping",
-        json=GOOD_MAPPING,
-        headers=H(world.a.users["researcher"]),
-    )
-    assert r.status_code == 403
 
 
 # ------------------------------------------------------------------ rate limit and audit

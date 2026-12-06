@@ -52,7 +52,7 @@ def q(world, sql, *args):
 def test_validation_end_to_end_matches_ground_truth(api, world, ingested):
     load_units(world, world.a.rows["projects"])
     r = api.post(
-        "/jobs", json={"job_type": "validate", "dataset_version_id": ingested}, headers=H(world.a.users["researcher"])
+        "/jobs", json={"job_type": "validate", "dataset_version_id": ingested}, headers=H(world.a.users["analyst2"])
     )
     assert r.status_code == 202, r.text
     job = r.json()
@@ -110,7 +110,7 @@ def test_revalidation_replaces_results_without_duplicates(api, world, ingested):
     assert v12[0]["n"] == 0, "latest run (no coordinates mapped) replaced the earlier issues"
 
 
-@pytest.mark.parametrize("role,status", [("viewer", 403), ("researcher", 202)])
+@pytest.mark.parametrize("role,status", [("viewer", 403), ("analyst2", 202)])
 def test_roles(api, world, ingested, role, status):
     r = api.post("/jobs", json={"job_type": "validate", "dataset_version_id": ingested}, headers=H(world.a.users[role]))
     assert r.status_code in ((status, 200) if status == 202 else (status,))

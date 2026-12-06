@@ -51,7 +51,6 @@ class Error(BaseModel):
 class Role(Enum):
     admin = "admin"
     analyst = "analyst"
-    researcher = "researcher"
     viewer = "viewer"
     coordinator = "coordinator"
     field_agent = "field_agent"
@@ -1295,6 +1294,61 @@ class FindingsSummary(BaseModel):
     note: Note1 | None
     model: str | None = None
     stale: bool = Field(..., description="The findings changed after this summary was written")
+
+
+class Method(Enum):
+    app = "app"
+    email = "email"
+    NoneType_None = None
+
+
+class TwoStepStatus(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    verified: bool
+    method: Method | None
+    email_codes: bool = Field(..., description="This server can send codes by email")
+
+
+class TwoStepCodeSent(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sent_to: str = Field(..., description="The address, partly hidden")
+    expires_in_seconds: int
+
+
+class TwoStepVerify(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: str = Field(..., pattern="^[0-9]{6}$")
+
+
+class MemberNotice(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    org_id: UUID
+    user_id: UUID
+    assignment_id: UUID | None = Field(None, description="An area assignment to mention")
+
+
+class Reason(Enum):
+    not_configured = "not_configured"
+    rate_limited = "rate_limited"
+    no_email = "no_email"
+    send_failed = "send_failed"
+    NoneType_None = None
+
+
+class NoticeResult(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sent: bool
+    reason: Reason | None
 
 
 class FinalizeResponse(BaseModel):

@@ -87,7 +87,7 @@ export default function FindingDetail() {
 
   const who = (id: string | null | undefined) => (id ? (people[id] ?? 'a member') : 'system')
   const canReview = role === 'admin' || role === 'analyst'
-  const canContribute = canReview || role === 'researcher'
+  const canContribute = canReview
   const ev = f.evidence[0]
   const flagged = new Set(ev?.flagged_columns ?? [])
 

@@ -17,7 +17,7 @@ from app.deps import act_as, authorize, get_db, rate_limited_user, row_or_404
 from app.escalation import service as esc
 
 router = APIRouter()
-READERS = {"admin", "analyst", "researcher", "viewer", "coordinator", "field_agent"}
+READERS = {"admin", "analyst", "viewer", "coordinator", "field_agent"}
 
 _COLS = """id::text AS id, org_id::text AS org_id, project_id::text AS project_id, source_kind,
            source_id::text AS source_id, title, area, raised_by::text AS raised_by, reason, created_at, current_level,
@@ -65,7 +65,7 @@ def list_escalations(
     user: CurrentUser = Depends(rate_limited_user),
     db: psycopg.Connection = Depends(get_db),
 ) -> Any:
-    p = row_or_404(db.execute("SELECT org_id::text AS org_id FROM public.projects WHERE id = %s",
+    p = row_or_404(db.execute("SELECT org_id::text AS org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL",
                               (str(project_id),)).fetchone())  # fmt: skip
     role = authorize(db, p["org_id"], user, READERS)
     q = f"SELECT {_COLS} FROM public.escalation_overview WHERE project_id = %s"  # noqa: S608 - fixed column list

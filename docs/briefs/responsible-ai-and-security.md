@@ -42,7 +42,7 @@ organisation that cannot accept this should remove `GEMINI_API_KEY` (Groq only) 
 | Layer | Control | Evidence |
 |---|---|---|
 | Sign-in | Two-step verification (authenticator app) required for everyone, enforced in the database itself, not only in the screens | MFA tests on every table; live check |
-| Access | Row-level security on every table: an organisation's data is invisible to all others; four roles (admin, analyst, researcher, viewer) | 8 users × 9 tables live isolation check, 18/18 |
+| Access | Row-level security on every table: an organisation's data is invisible to all others; five roles (admin, analyst, viewer, coordinator, field agent) | 8 users × 9 tables live isolation check, 18/18 |
 | Integrity | Uploaded files and sheet photos are fingerprinted (SHA-256). Reviews, notes, sheets, collation checks and reports cannot be edited or deleted. A hash-chained audit log records every change and shows if anything was altered | Immutability tests; audit chain verified after restore |
 | Reports | Immutable snapshots with a content hash and an audit checkpoint; CSV export safe against spreadsheet formula injection | Report tests |
 | Privacy | Location and camera data are removed from sheet photos before storage; photos are private and reached only through 10-minute links; synthetic data in tests; no personal data in reports | Photo intake tests; live check |

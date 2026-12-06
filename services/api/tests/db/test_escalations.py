@@ -65,7 +65,7 @@ def test_escalate_routes_to_admins_and_resolve_notifies_the_raiser(api, world):
     assert escalate(api, world, fid).json()["escalation_id"] == eid
 
     # Only an admin may resolve; a reason is required.
-    for who in ("analyst", "researcher", "viewer"):
+    for who in ("analyst", "viewer"):
         x = api.post(f"/escalations/{eid}/resolve", json={"note": "Looks fine to me now."},
                      headers=H(world.a.users[who], str(uuid.uuid4())))  # fmt: skip
         assert x.status_code == 403, who

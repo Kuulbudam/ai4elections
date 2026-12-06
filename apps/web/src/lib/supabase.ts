@@ -16,12 +16,11 @@ export function setSupabaseForTests(c: SupabaseClient | null | undefined): void 
   client = c
 }
 
-export type Role = 'admin' | 'analyst' | 'researcher' | 'viewer' | 'coordinator' | 'field_agent'
-export const ROLES: Role[] = ['admin', 'analyst', 'researcher', 'viewer', 'coordinator', 'field_agent']
+export type Role = 'admin' | 'analyst' | 'viewer' | 'coordinator' | 'field_agent'
+export const ROLES: Role[] = ['admin', 'analyst', 'viewer', 'coordinator', 'field_agent']
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Admin',
   analyst: 'Analyst',
-  researcher: 'Researcher',
   viewer: 'Viewer',
   coordinator: 'Coordinator',
   field_agent: 'Field agent',

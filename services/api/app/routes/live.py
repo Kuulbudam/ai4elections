@@ -31,7 +31,7 @@ from app.packs import signing
 from app.storage import Storage
 
 router = APIRouter()
-READERS = {"admin", "analyst", "researcher", "viewer", "coordinator"}
+READERS = {"admin", "analyst", "viewer", "coordinator"}
 MAKERS = {"admin"}
 BUCKET = "packs"
 _COLS = """p.id::text AS id, p.project_id::text AS project_id, p.created_at, p.manifest_sha256, p.zip_sha256,
@@ -41,7 +41,8 @@ _COLS = """p.id::text AS id, p.project_id::text AS project_id, p.created_at, p.m
 def _project(db: psycopg.Connection, project_id: str) -> dict[str, Any]:
     return row_or_404(db.execute(
         """SELECT p.id::text AS id, p.org_id::text AS org_id, p.election_name, p.election_year, o.name AS org_name
-           FROM public.projects p JOIN public.organisations o ON o.id = p.org_id WHERE p.id = %s""",
+           FROM public.projects p JOIN public.organisations o ON o.id = p.org_id
+          WHERE p.id = %s AND p.deleted_at IS NULL""",
         (project_id,)).fetchone())  # fmt: skip
 
 

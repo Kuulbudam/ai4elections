@@ -14,6 +14,52 @@ type Project = {
   archived_at: string | null
 }
 
+/** Admin only. Typing the project's name confirms. The project disappears for everyone; its records are kept. */
+function DeleteProject({ project, onDone }: { project: Project; onDone: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function remove(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    const { error } = await getSupabase()!.rpc('delete_project', { p_project: project.id, p_confirm_name: typed })
+    setBusy(false)
+    if (error) setError(error.message.includes('confirm_mismatch') ? 'The name does not match.' : friendlyError(error))
+    else await onDone()
+  }
+
+  if (!open)
+    return (
+      <button type="button" className="text-link danger" onClick={() => setOpen(true)}>
+        Delete
+      </button>
+    )
+  return (
+    <form className="delete-confirm" onSubmit={remove} aria-label={`Delete ${project.election_name}`}>
+      <label>
+        Type <strong>{project.election_name}</strong> to delete it
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+      </label>
+      <p className="small muted">It disappears for everyone. Its records stay on the audit trail.</p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="row">
+        <button type="submit" className="danger" disabled={busy || typed.trim() !== project.election_name.trim()}>
+          {busy ? 'Deleting…' : 'Delete project'}
+        </button>
+        <button type="button" className="text-link" onClick={() => (setOpen(false), setTyped(''), setError(null))}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
 
 export default function Projects() {
   const { orgId = '' } = useParams()
@@ -84,6 +130,7 @@ export default function Projects() {
               <th scope="col">Year</th>
               <th scope="col">Country</th>
               <th scope="col">Level</th>
+              {role === 'admin' && <th scope="col"><span className="visually-hidden">Actions</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -96,6 +143,11 @@ export default function Projects() {
                 <td>{p.election_year}</td>
                 <td>{p.country}</td>
                 <td>{LEVELS.find(([v]) => v === p.election_level)?.[1] ?? p.election_level}</td>
+                {role === 'admin' && (
+                  <td>
+                    <DeleteProject project={p} onDone={load} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

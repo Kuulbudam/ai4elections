@@ -119,7 +119,7 @@ afterEach(() => {
 describe('result sheets', () => {
   it('lists sheets with their outcome and uploads a photo', async () => {
     stub()
-    setSupabaseForTests(client('researcher') as never)
+    setSupabaseForTests(client('field_agent') as never)
     window.history.pushState({}, '', '/projects/p1/sheets')
     render(<App />)
     expect(await screen.findByRole('heading', { name: /Result sheets/ })).toBeTruthy()

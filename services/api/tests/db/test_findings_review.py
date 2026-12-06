@@ -21,7 +21,7 @@ def review(api, world, who, reason="Checked the result sheet image.", decision="
     )
 
 
-def new_claim(api, world, who="researcher", evidence=None, finding=True):
+def new_claim(api, world, who="analyst2", evidence=None, finding=True):
     body = {"project_id": world.a.rows["projects"], "statement": "Observers reported the count started late."}
     if finding:
         body["finding_id"] = world.a.rows["findings"]
@@ -36,7 +36,7 @@ LINK = [{"kind": "link", "description": "Observer group statement", "url": "http
 # ------------------------------------------------------------------ reviews
 
 
-@pytest.mark.parametrize("who,status", [("admin", 201), ("analyst", 201), ("researcher", 403), ("viewer", 403)])
+@pytest.mark.parametrize("who,status", [("admin", 201), ("analyst", 201), ("viewer", 403)])
 def test_review_permissions_follow_the_table(api, world, who, status):
     assert review(api, world, who).status_code == status
 
@@ -113,10 +113,10 @@ def test_review_is_audited_with_its_author(api, world, conn):
 
 def test_notes_permissions(world, conn):
     body = "Called the ward collation officer."
-    with as_user(conn, world.a.users["researcher"]) as c:
+    with as_user(conn, world.a.users["analyst2"]) as c:
         c.execute(
             "INSERT INTO public.investigation_notes (org_id, finding_id, body, author_id) VALUES (%s,%s,%s,%s)",
-            (world.a.id, world.a.rows["findings"], body, world.a.users["researcher"]),
+            (world.a.id, world.a.rows["findings"], body, world.a.users["analyst2"]),
         )
     with pytest.raises(errors.InsufficientPrivilege):
         with as_user(conn, world.a.users["viewer"]) as c:
@@ -129,7 +129,7 @@ def test_notes_permissions(world, conn):
 # ------------------------------------------------------------------ claims
 
 
-@pytest.mark.parametrize("who,status", [("admin", 201), ("analyst", 201), ("researcher", 201), ("viewer", 403)])
+@pytest.mark.parametrize("who,status", [("admin", 201), ("analyst", 201), ("analyst2", 201), ("viewer", 403)])
 def test_claim_permissions(api, world, who, status):
     r = new_claim(api, world, who)
     assert r.status_code == status, r.text
@@ -146,14 +146,13 @@ def test_claim_cannot_attach_a_finding_from_another_project(api, world):
 
 
 def test_verification_rules(api, world):
-    no_ev = new_claim(api, world, "researcher").json()
-    with_ev = new_claim(api, world, "researcher", evidence=LINK).json()
+    no_ev = new_claim(api, world, "analyst2").json()
+    with_ev = new_claim(api, world, "analyst2", evidence=LINK).json()
     assert with_ev["evidence_count"] == 1
     v = lambda cid, who, reason="Matched against the observer report.": api.post(  # noqa: E731
         f"/claims/{cid}/verify", json={"reason": reason}, headers=H(world.a.users[who], str(uuid.uuid4()))
     )
     assert v(no_ev["id"], "admin").status_code == 409, "no evidence"
-    assert v(with_ev["id"], "researcher").status_code == 403, "researchers cannot verify"
     assert v(with_ev["id"], "viewer").status_code == 403
     mine = new_claim(api, world, "analyst", evidence=LINK).json()
     r = v(mine["id"], "analyst")
@@ -165,7 +164,7 @@ def test_verification_rules(api, world):
 
 
 def test_database_refuses_verification_without_evidence(api, world, conn):
-    cid = new_claim(api, world, "researcher").json()["id"]
+    cid = new_claim(api, world, "analyst2").json()["id"]
     with pytest.raises(errors.CheckViolation):
         with as_service(conn) as c:
             c.execute(
@@ -176,7 +175,7 @@ def test_database_refuses_verification_without_evidence(api, world, conn):
 
 
 def test_claim_statement_is_immutable(api, world, conn):
-    cid = new_claim(api, world, "researcher").json()["id"]
+    cid = new_claim(api, world, "analyst2").json()["id"]
     with pytest.raises(errors.InsufficientPrivilege):
         with as_service(conn) as c:
             c.execute("UPDATE public.claims SET statement='Edited after the fact.' WHERE id=%s", (cid,))

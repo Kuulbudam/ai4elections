@@ -29,7 +29,7 @@ export default function FindingsSummary({ projectId, orgId }: { projectId: strin
   const [s, setS] = useState<Summary | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const canWrite = role === 'admin' || role === 'analyst' || role === 'researcher' || role === 'coordinator'
+  const canWrite = role === 'admin' || role === 'analyst' || role === 'coordinator'
 
   const load = useCallback(async () => {
     try {

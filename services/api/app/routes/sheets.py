@@ -1,6 +1,7 @@
 """Result-sheet reader (Phase 9): upload a photo of Form EC8A, AI reads it, a person confirms, the platform checks.
 
-Uploading and confirming: admin, analyst, researcher (observers). Reading: every member.
+Uploading: field agents only (they are at the polling unit). Confirming: field agents (their own sheets), admins,
+analysts and coordinators. Reading: every member. Admins and the area's coordinators are told about each new sheet.
 The AI's reading is never used on its own: checks and findings are made only from figures a person confirmed.
 """
 
@@ -27,8 +28,9 @@ from app.storage import Storage
 
 router = APIRouter()
 BUCKET = "sheets"
-WRITERS = {"admin", "analyst", "researcher", "coordinator", "field_agent"}
-READERS = {"admin", "analyst", "researcher", "viewer", "coordinator", "field_agent"}
+UPLOADERS = {"field_agent"}
+WRITERS = {"admin", "analyst", "coordinator", "field_agent"}
+READERS = {"admin", "analyst", "viewer", "coordinator", "field_agent"}
 CHECK_VERSION = "1.0.0"
 
 LIMITATIONS = (
@@ -75,6 +77,27 @@ def _view(r: dict[str, Any], image_url: str | None = None, escalation_id: str | 
     ).model_dump(mode="json")  # fmt: skip
 
 
+def _tell_admins_and_coordinators(db: psycopg.Connection, org: str, pid: str, sid: str, agent: str,
+                                  read_pu: Any) -> None:  # fmt: skip
+    """A new sheet is waiting: notify the organisation's admins and the coordinators over the agent's unit."""
+    units = db.execute(
+        """SELECT state, lga, ward, pu_code FROM public.area_assignments
+            WHERE org_id = %s AND user_id = %s AND level = 'polling_unit' ORDER BY created_at""",
+        (org, agent),
+    ).fetchall()
+    code = str(read_pu or "").strip().upper()
+    unit = next((u for u in units if str(u["pu_code"]).strip().upper() == code), units[0] if units else None)
+    people = set(esc.admins(db, org))
+    if unit:
+        for level in ("ward", "lga", "state"):
+            people.update(esc.coordinators(db, org, level, dict(unit)))
+    people.discard(agent)
+    where = f"polling unit {unit['pu_code']}" if unit else "a polling unit"
+    esc.notify(db, org, sorted(people), "sheet_uploaded", f"New result sheet from {where}",
+               "A field agent uploaded a result sheet. Check its figures, then it is ready for analysis.",
+               f"/projects/{pid}/sheets/{sid}")  # fmt: skip
+
+
 @router.post("/sheets", response_model=ResultSheet, status_code=201)
 def create_sheet(
     body: SheetUpload,
@@ -88,10 +111,10 @@ def create_sheet(
     if (cached := idempotency.replay(db, user.id, idempotency_key, "POST /sheets", fingerprint)) is not None:
         return cached
     if body.dataset_version_id is None:  # election day: no results file yet, the sheet's own sums are checked
-        p = row_or_404(db.execute("SELECT id, org_id FROM public.projects WHERE id = %s",
+        p = row_or_404(db.execute("SELECT id, org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL",
                                   (str(body.project_id),)).fetchone())  # fmt: skip
         v = {"id": None, "org_id": p["org_id"], "project_id": p["id"]}
-        authorize(db, str(v["org_id"]), user, WRITERS)
+        authorize(db, str(v["org_id"]), user, UPLOADERS)
     else:
         v = row_or_404(
             db.execute(
@@ -100,7 +123,7 @@ def create_sheet(
                 (str(body.dataset_version_id), str(body.project_id)),
             ).fetchone()
         )
-        authorize(db, str(v["org_id"]), user, WRITERS)
+        authorize(db, str(v["org_id"]), user, UPLOADERS)
         if v["validated_at"] is None or v["archived_at"] is not None:
             raise HTTPException(
                 status_code=409, detail="Choose a validated dataset version to check the sheet against."
@@ -125,6 +148,7 @@ def create_sheet(
              vision.name if vision and reading["status"] in ("read", "unreadable") else None, Jsonb(reading),
              reading["figures"].get("pu_code"), user.id),
         ).fetchone()  # fmt: skip
+        _tell_admins_and_coordinators(db, org, pid, sid, user.id, reading["figures"].get("pu_code"))
     view = _view(r, storage.signed_read_url(path, bucket=BUCKET))
     idempotency.remember(db, user.id, idempotency_key, "POST /sheets", fingerprint, 201, view)
     return JSONResponse(status_code=201, content=view)
@@ -136,7 +160,11 @@ def list_sheets(
     user: CurrentUser = Depends(rate_limited_user),
     db: psycopg.Connection = Depends(get_db),
 ) -> Any:
-    p = row_or_404(db.execute("SELECT org_id FROM public.projects WHERE id = %s", (str(project_id),)).fetchone())
+    p = row_or_404(
+        db.execute(
+            "SELECT org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL", (str(project_id),)
+        ).fetchone()
+    )
     role = authorize(db, str(p["org_id"]), user, READERS)
     mine = role == "field_agent"
     rows = db.execute(

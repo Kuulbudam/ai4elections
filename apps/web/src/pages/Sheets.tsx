@@ -64,17 +64,17 @@ export default function Sheets() {
     }
   }
 
-  const canUpload = role === 'admin' || role === 'analyst' || role === 'researcher'
+  const canUpload = role === 'field_agent'
   const toConfirm = (sheets ?? []).filter((s) => s.status === 'read').length
   return (
     <section className="page" aria-labelledby="sheets-heading">
       <h1 id="sheets-heading">Result sheets{project ? `: ${project.election_name}` : ''}</h1>
 
-      {canUpload && (
+      {canUpload ? (
         <div className="card sheet-upload">
           <h2>Check a result sheet</h2>
           {versions.length === 0 ? (
-            <p className="muted">Upload and check your results file first, so there’s something to compare the sheet with.</p>
+            <p className="muted">No results file to compare with yet. Send the sheet photo from the Field page and its own sums are checked.</p>
           ) : (
             <>
               {versions.length > 1 && (
@@ -97,6 +97,8 @@ export default function Sheets() {
             </>
           )}
         </div>
+      ) : (
+        <p className="muted">Field agents upload result sheets from their polling units. When one arrives you are notified. Check its figures and it is ready for analysis.</p>
       )}
 
       {error && (

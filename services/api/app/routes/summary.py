@@ -22,8 +22,8 @@ from app.contracts.models import FindingsSummary, FindingsSummaryRequest
 from app.deps import act_as, authorize, get_db, rate_limited_user, row_or_404
 
 router = APIRouter()
-READERS = {"admin", "analyst", "researcher", "viewer", "coordinator"}
-WRITERS = {"admin", "analyst", "researcher", "coordinator"}  # viewers read the latest one; writing uses AI quota
+READERS = {"admin", "analyst", "viewer", "coordinator"}
+WRITERS = {"admin", "analyst", "coordinator"}  # viewers read the latest one; writing uses AI quota
 _FROM = "FROM public.findings_summaries s LEFT JOIN public.profiles p ON p.id = s.created_by"
 _COLS = """s.id::text AS id, s.project_id::text AS project_id, s.created_at, s.language, s.facts, s.facts_sha256,
            s.summary, s.grounded, s.note, s.model, coalesce(p.display_name, p.email) AS created_by_name"""
@@ -34,7 +34,8 @@ def get_model() -> ChatModel | None:
 
 
 def _project(db: psycopg.Connection, project_id: str) -> dict[str, Any]:
-    return row_or_404(db.execute("SELECT id::text AS id, org_id::text AS org_id FROM public.projects WHERE id = %s",
+    return row_or_404(db.execute("SELECT id::text AS id, org_id::text AS org_id "
+                                 "FROM public.projects WHERE id = %s AND deleted_at IS NULL",
                                  (project_id,)).fetchone())  # fmt: skip
 
 

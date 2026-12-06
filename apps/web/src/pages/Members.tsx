@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { friendlyError, getSupabase, ROLE_LABEL, ROLES, type Role } from '../lib/supabase'
 import AreaCell from '../components/AreaCell'
 import type { Assignment } from '../lib/areas'
+import { notifyMember } from '../lib/notify'
 
 type Member = { user_id: string; role: Role; email: string | null; display_name: string | null }
 
@@ -16,6 +17,7 @@ export default function Members() {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('viewer')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -66,10 +68,22 @@ export default function Members() {
     setBusy(false)
   }
 
-  function add(e: FormEvent) {
+  async function add(e: FormEvent) {
     e.preventDefault()
     const sb = getSupabase()!
-    void run(() => sb.rpc('add_member', { p_org: orgId, p_email: email.trim(), p_role: role })).then(() => setEmail(''))
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    const { data: membershipId, error } = await sb.rpc('add_member', { p_org: orgId, p_email: email.trim(), p_role: role })
+    if (error) setError(friendlyError(error))
+    else {
+      setEmail('')
+      const { data: m } = await sb.from('memberships').select('user_id').eq('id', membershipId as string).maybeSingle()
+      const line = m ? await notifyMember(orgId, m.user_id as string) : ''
+      setNotice(`Added.${line ? ' ' + line : ''}`)
+    }
+    await load()
+    setBusy(false)
   }
 
   if (members !== null && !orgName && !error) {
@@ -174,6 +188,11 @@ export default function Members() {
         </form>
       )}
       {!isAdmin && members !== null && <p className="muted small">Only admins can add or remove members.</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}

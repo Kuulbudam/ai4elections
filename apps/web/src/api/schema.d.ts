@@ -664,6 +664,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/two-step/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Has this sign-in session completed two-step, and can codes be sent by email
+         * @description Accepts a password-only token (that is how the website knows to ask for a code).
+         */
+        get: operations["getTwoStepStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/two-step/email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a 6-digit sign-in code to the signed-in user (one a minute, five an hour)
+         * @description Accepts a password-only token. The code works for 10 minutes and only for this sign-in session.
+         */
+        post: operations["sendTwoStepEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/two-step/email-code/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the emailed code. On success this sign-in session counts as two-step verified for 12 hours
+         * @description Accepts a password-only token. Five wrong tries end the code.
+         */
+        post: operations["verifyTwoStepEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a member that they were added to the organisation, with their area if one is given
+         * @description Never fails the add itself. If email is not set up or the member was emailed too often, `sent` is false.
+         */
+        post: operations["notifyMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -686,7 +766,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        Role: "admin" | "analyst" | "researcher" | "viewer" | "coordinator" | "field_agent";
+        Role: "admin" | "analyst" | "viewer" | "coordinator" | "field_agent";
         /** @enum {string} */
         SourceType: "synthetic" | "official_publication" | "observer_collation" | "other";
         UploadRequest: {
@@ -1576,6 +1656,37 @@ export interface components {
             model: string | null;
             /** @description The findings changed after this summary was written */
             stale: boolean;
+        };
+        TwoStepStatus: {
+            verified: boolean;
+            /** @enum {string|null} */
+            method: "app" | "email" | null;
+            /** @description This server can send codes by email */
+            email_codes: boolean;
+        };
+        TwoStepCodeSent: {
+            /** @description The address, partly hidden */
+            sent_to: string;
+            expires_in_seconds: number;
+        };
+        TwoStepVerify: {
+            code: string;
+        };
+        MemberNotice: {
+            /** Format: uuid */
+            org_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description An area assignment to mention
+             */
+            assignment_id?: string | null;
+        };
+        NoticeResult: {
+            sent: boolean;
+            /** @enum {string|null} */
+            reason: "not_configured" | "rate_limited" | "no_email" | "send_failed" | null;
         };
     };
     responses: {
@@ -2952,6 +3063,134 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getTwoStepStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    sendTwoStepEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepCodeSent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            /** @description The mail server did not accept the message */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Email is not set up on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    verifyTwoStepEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepVerify"];
+            };
+        };
+        responses: {
+            /** @description Verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepStatus"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    notifyMember: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberNotice"];
+            };
+        };
+        responses: {
+            /** @description Whether the email went out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
         };
     };
 }

@@ -71,7 +71,7 @@ def test_planted_differences_are_found_and_become_findings(api, world, validated
         "/collation-checks", params={"project_id": world.a.rows["projects"]}, headers=H(world.a.users["viewer"])
     )
     assert c["id"] in [x["id"] for x in lst.json()["items"]]
-    one = api.get(f"/collation-checks/{c['id']}", headers=H(world.a.users["researcher"]))
+    one = api.get(f"/collation-checks/{c['id']}", headers=H(world.a.users["analyst2"]))
     assert one.status_code == 200 and one.json()["sha256"] == c["sha256"]
     ev = q(world, "SELECT action FROM public.audit_events WHERE entity_id = %s", c["id"])
     assert [e["action"] for e in ev] == ["collation_checks.insert"]
@@ -95,7 +95,7 @@ def test_collation_findings_listed_with_the_run_and_in_reports(api, world, valid
 
 
 def test_permissions_bad_files_and_immutability(api, world, validated, conn):
-    for who, code in (("researcher", 403), ("viewer", 403)):
+    for who, code in (("viewer", 403),):
         assert run_check(api, world, validated, who=who).status_code == code
     other = {"project_id": world.b.rows["projects"], "dataset_version_id": validated, "filename": "x.csv",
              "csv_text": build()}  # fmt: skip

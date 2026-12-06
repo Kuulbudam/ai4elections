@@ -18,7 +18,7 @@ def _validate(api, world, version_id):
     drain(world)
 
 
-def _analyse(api, world, version_id, who="researcher"):
+def _analyse(api, world, version_id, who="analyst2"):
     return api.post(
         "/jobs", json={"job_type": "analyse", "dataset_version_id": version_id}, headers=H(world.a.users[who])
     )

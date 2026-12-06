@@ -84,8 +84,8 @@ describe('validation page', () => {
     expect(screen.queryByRole('button', { name: /run validation/i })).toBeNull() // viewers cannot run it
   })
 
-  it('lets a researcher run validation and polls the job', async () => {
-    setSupabaseForTests(client('researcher') as never)
+  it('lets an analyst run validation and polls the job', async () => {
+    setSupabaseForTests(client('analyst') as never)
     vi.stubGlobal('crypto', { randomUUID: () => 'k' })
     const fetchMock = vi.fn(async (url: string) => ({
       ok: true,

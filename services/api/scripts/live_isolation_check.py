@@ -5,7 +5,7 @@ Proves on the deployed platform, through the same HTTP APIs the browser uses, th
     profile trigger on auth.users does not break sign-up);
   * each user sees only their own organisation's rows;
   * the anon key alone reads nothing;
-  * role rules hold (researcher/viewer cannot record a review; viewer cannot add a note);
+  * role rules hold (viewer cannot record a review; viewer cannot add a note);
   * members can read their own org's stored file, other orgs cannot, and nobody can upload
     directly from the browser.
 
@@ -34,7 +34,7 @@ URL = os.environ["SUPABASE_URL"].rstrip("/")
 ANON = os.environ["SUPABASE_ANON_KEY"]
 SERVICE = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 RUN = os.environ.get("GITHUB_RUN_ID") or secrets.token_hex(4)
-ROLES = ("admin", "analyst", "researcher", "viewer")
+ROLES = ("admin", "analyst", "viewer")
 
 results: list[tuple[str, bool, str]] = []
 
@@ -125,7 +125,7 @@ def main() -> int:
                 check(f"create org {tag}", False, f"HTTP {r.status_code}: {r.text[:200]}")
                 return report()
             orgs[tag] = r.json()
-            for role in ("analyst", "researcher", "viewer"):
+            for role in ("analyst", "viewer"):
                 r = http.post(
                     f"{URL}/rest/v1/rpc/add_member",
                     headers=user_headers(admin["token"]),
@@ -280,13 +280,8 @@ def main() -> int:
         ).status_code
 
     codes = {role: review("a", role) for role in ROLES}
-    ok = (
-        codes["admin"] == 201
-        and codes["analyst"] == 201
-        and codes["researcher"] in (401, 403)
-        and codes["viewer"] in (401, 403)
-    )
-    check("review decisions: admin/analyst allowed, researcher/viewer denied", ok, str(codes))
+    ok = codes["admin"] == 201 and codes["analyst"] == 201 and codes["viewer"] in (401, 403)
+    check("review decisions: admin/analyst allowed, viewer denied", ok, str(codes))
 
     r = http.post(
         f"{URL}/rest/v1/finding_reviews",
@@ -347,7 +342,7 @@ def main() -> int:
         role: api.post(
             f"/escalations/{eid}/resolve", headers=bearer("a", role), json={"note": "CI: resolve attempt."}
         ).status_code  # fmt: skip
-        for role in ("viewer", "researcher", "analyst")
+        for role in ("viewer", "analyst")
     }
     cross = api.get(f"/escalations/{eid}", headers=bearer("b", "admin")).status_code
     check("only admins can resolve; other organisations get 404",
@@ -364,7 +359,7 @@ def main() -> int:
     check("escalation history cannot be edited", edit.status_code in (401, 403), f"HTTP {edit.status_code}")
 
     # --- 6c. hierarchy (Phase 15): an LGA coordinator gets the escalation first and sends it up to the admins
-    admin_a, coord = users[("a", "admin")], users[("a", "researcher")]
+    admin_a, coord = users[("a", "admin")], users[("a")]
     r = http.post(f"{URL}/rest/v1/rpc/change_member_role", headers=user_headers(admin_a["token"]),
                   json={"p_org": orgs["a"], "p_user": coord["id"], "p_role": "coordinator"})  # fmt: skip
     area = {"org_id": orgs["a"], "user_id": coord["id"], "level": "lga", "state": "CI State", "lga": "CI LGA"}
@@ -388,12 +383,12 @@ def main() -> int:
     r = api.post(f"/findings/{f2}/reviews", headers=bearer("a", "analyst"),
                  json={"decision": "escalated", "reason": "CI: turnout needs the LGA coordinator."})  # fmt: skip
     e2 = r.json().get("escalation_id") if r.status_code == 201 else None
-    got = api.get(f"/escalations/{e2}", headers=bearer("a", "researcher")).json() if e2 else {}
+    got = api.get(f"/escalations/{e2}", headers=bearer("a")).json() if e2 else {}
     seen = http.get(f"{URL}/rest/v1/notifications?select=kind&link=eq./escalations/{e2}",
                     headers=user_headers(coord["token"])).json()  # fmt: skip
     check("escalation goes to the LGA coordinator first, who is notified",
           got.get("current_level") == "lga" and got.get("can_send_up") is True and len(seen) == 1, str(got)[:160])  # fmt: skip
-    up = api.post(f"/escalations/{e2}/send-up", headers=bearer("a", "researcher"),
+    up = api.post(f"/escalations/{e2}/send-up", headers=bearer("a"),
                   json={"note": "CI: needs the admins."})  # fmt: skip
     told = http.get(f"{URL}/rest/v1/notifications?select=kind&link=eq./escalations/{e2}",
                     headers=user_headers(admin_a["token"])).json()  # fmt: skip
@@ -428,7 +423,7 @@ def main() -> int:
           first.status_code == 201 and again.status_code == 200 and again.json().get("id") == body.get("id")
           and other.status_code == 403, f"first {first.status_code}, again {again.status_code}, other {other.status_code}")  # fmt: skip
     eid = body.get("escalation_id")
-    esc = api.get(f"/escalations/{eid}", headers=bearer("a", "researcher")).json() if eid else {}
+    esc = api.get(f"/escalations/{eid}", headers=bearer("a")).json() if eid else {}
     check("a critical incident goes straight to the area coordinator",
           esc.get("current_level") == "lga" and esc.get("source_kind") == "field_report", str(esc)[:160])  # fmt: skip
     mine = api.get(f"/field-reports?project_id={projects['a']}", headers=agent_h).json().get("items", [])

@@ -107,7 +107,7 @@ describe('analysis page', () => {
   })
 
   it('offers to run analysis when none exists', async () => {
-    setSupabaseForTests(client('researcher', null) as never)
+    setSupabaseForTests(client('analyst', null) as never)
     render(<App />)
     expect(await screen.findByText('This file hasn’t been analysed yet.')).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'Analyse' })).toBeTruthy()

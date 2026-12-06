@@ -116,7 +116,7 @@ paths:
       operationId: createJob
       summary: Queue a validation or analysis job
       description: Duplicate requests for the same job type, target and input return the existing non-terminal job (200).
-      x-required-roles: [admin, analyst, researcher]
+      x-required-roles: [admin, analyst]
       x-idempotent: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -147,7 +147,7 @@ paths:
     get:
       operationId: getJob
       summary: Get job status
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -166,7 +166,7 @@ paths:
     get:
       operationId: listFindings
       summary: List and filter findings for one project
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - { name: project_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: analytical_run_id, in: query, required: false, schema: { type: string, format: uuid } }
@@ -202,7 +202,7 @@ paths:
         vote share and all its party counts are present. Finding counts come from the version's latest
         analysis run. Labels are shown exactly as in the data; `in_reference_list` says whether the project's
         reference list contains the area.
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - { name: dataset_version_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: level, in: query, required: true, schema: { type: string, enum: [state, lga, ward] } }
@@ -226,7 +226,7 @@ paths:
     get:
       operationId: assistantStatus
       summary: Whether the data assistant is switched on (an LLM key is configured)
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       responses:
         "200":
           description: Status
@@ -314,7 +314,7 @@ paths:
         Compact arrays so the browser can draw and cross-filter charts: one entry per polling unit with its LGA
         index, turnout and leading-party share (null when the analysis could not use it), the flagged units from the
         latest analysis run, and summary counts. Values use the analysis's own counting rules.
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -334,7 +334,7 @@ paths:
     get:
       operationId: getFinding
       summary: One finding with its evidence (original cells of the source row)
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -381,7 +381,7 @@ paths:
     post:
       operationId: createClaim
       summary: Record a human-entered claim (always starts as unverified_allegation)
-      x-required-roles: [admin, analyst, researcher]
+      x-required-roles: [admin, analyst]
       x-idempotent: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -501,7 +501,7 @@ paths:
         A vision model reads the figures and says how sure it is of each. Nothing is checked or flagged until a person
         confirms the figures (POST /sheets/{id}/confirm). When no AI provider is configured the sheet is still stored
         and the person types the figures in.
-      x-required-roles: [admin, analyst, researcher]
+      x-required-roles: [field_agent]
       x-idempotent: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -526,7 +526,7 @@ paths:
     get:
       operationId: listSheets
       summary: Result sheets uploaded to a project, newest first
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - { name: project_id, in: query, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -546,7 +546,7 @@ paths:
     get:
       operationId: getSheet
       summary: One result sheet with a short-lived link to its photo
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -569,7 +569,7 @@ paths:
         Once only. Checks the sheet's own sums, compares each figure with the matching polling unit in the dataset
         version, and records every mismatch as a cross_check finding for human review. Findings are reasons to look
         again at the sheet and the data, not conclusions.
-      x-required-roles: [admin, analyst, researcher]
+      x-required-roles: [admin, analyst]
       x-idempotent: true
       parameters:
         - $ref: "#/components/parameters/IdPath"
@@ -629,7 +629,7 @@ paths:
     get:
       operationId: listCollationChecks
       summary: Collation checks of a project, newest first
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - { name: project_id, in: query, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -649,7 +649,7 @@ paths:
     get:
       operationId: getCollationCheck
       summary: One collation check with every area compared
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -668,7 +668,7 @@ paths:
     get:
       operationId: listEscalations
       summary: Escalations in a project, open first
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator, field_agent]
+      x-required-roles: [admin, analyst, viewer, coordinator, field_agent]
       parameters:
         - { name: project_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [open, resolved] } }
@@ -688,7 +688,7 @@ paths:
     get:
       operationId: getEscalation
       summary: One escalation with its full history
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -815,7 +815,7 @@ paths:
     get:
       operationId: listFieldReports
       summary: Field reports in a project, newest first (field agents see only their own)
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator, field_agent]
+      x-required-roles: [admin, analyst, viewer, coordinator, field_agent]
       parameters:
         - { name: project_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: since, in: query, required: false, schema: { type: string, format: date-time } }
@@ -853,7 +853,7 @@ paths:
     get:
       operationId: getLiveSummary
       summary: Election-day view. Counts of what observers reported and sums of confirmed result sheets; no estimates
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -872,7 +872,7 @@ paths:
     get:
       operationId: listSubmissionPacks
       summary: Signed submission packs made for this election
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -917,7 +917,7 @@ paths:
     get:
       operationId: downloadSubmissionPack
       summary: The pack's zip file, base64
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
       responses:
@@ -937,7 +937,7 @@ paths:
       operationId: verifySubmissionPack
       summary: Check a pack (signature, signing key, file hashes, and whether this platform made it)
       description: Any signed-in user may check a pack. The same checks can be made offline with VERIFY.txt.
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator, field_agent]
+      x-required-roles: [admin, analyst, viewer, coordinator, field_agent]
       x-idempotent: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -964,7 +964,7 @@ paths:
     get:
       operationId: getFindingsSummary
       summary: The latest AI summary of the findings in one language, and whether the counts have changed since
-      x-required-roles: [admin, analyst, researcher, viewer, coordinator]
+      x-required-roles: [admin, analyst, viewer, coordinator]
       parameters:
         - $ref: "#/components/parameters/IdPath"
         - { name: language, in: query, required: false, schema: { $ref: "#/components/schemas/AnswerLanguage" } }
@@ -982,7 +982,7 @@ paths:
     post:
       operationId: writeFindingsSummary
       summary: Write a new AI summary from counts the server makes. Every number is checked against those counts
-      x-required-roles: [admin, analyst, researcher, coordinator]
+      x-required-roles: [admin, analyst, coordinator]
       x-idempotent: true
       parameters:
         - $ref: "#/components/parameters/IdPath"
@@ -1014,6 +1014,104 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /two-step/status:
+    get:
+      operationId: getTwoStepStatus
+      summary: Has this sign-in session completed two-step, and can codes be sent by email
+      description: Accepts a password-only token (that is how the website knows to ask for a code).
+      x-required-roles: [admin, analyst, viewer, coordinator, field_agent]
+      x-signed-in-only: true
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TwoStepStatus" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /two-step/email-code:
+    post:
+      operationId: sendTwoStepEmailCode
+      summary: Email a 6-digit sign-in code to the signed-in user (one a minute, five an hour)
+      description: Accepts a password-only token. The code works for 10 minutes and only for this sign-in session.
+      x-required-roles: [admin, analyst, viewer, coordinator, field_agent]
+      x-signed-in-only: true
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TwoStepCodeSent" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "502":
+          description: The mail server did not accept the message
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: Email is not set up on this server
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /two-step/email-code/verify:
+    post:
+      operationId: verifyTwoStepEmailCode
+      summary: Check the emailed code. On success this sign-in session counts as two-step verified for 12 hours
+      description: Accepts a password-only token. Five wrong tries end the code.
+      x-required-roles: [admin, analyst, viewer, coordinator, field_agent]
+      x-signed-in-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TwoStepVerify" }
+      responses:
+        "200":
+          description: Verified
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TwoStepStatus" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /members/notify:
+    post:
+      operationId: notifyMember
+      summary: Email a member that they were added to the organisation, with their area if one is given
+      description: Never fails the add itself. If email is not set up or the member was emailed too often, `sent` is false.
+      x-required-roles: [admin]
+      x-idempotent: true
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemberNotice" }
+      responses:
+        "200":
+          description: Whether the email went out
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeResult" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
 
 components:
   securitySchemes:
@@ -1103,7 +1201,7 @@ components:
 
     Role:
       type: string
-      enum: [admin, analyst, researcher, viewer, coordinator, field_agent]
+      enum: [admin, analyst, viewer, coordinator, field_agent]
 
     SourceType:
       type: string
@@ -2300,3 +2398,44 @@ components:
         note: { type: [string, "null"], enum: [ungrounded, wording, empty, null] }
         model: { type: [string, "null"] }
         stale: { type: boolean, description: "The findings changed after this summary was written" }
+
+    TwoStepStatus:
+      type: object
+      additionalProperties: false
+      required: [verified, method, email_codes]
+      properties:
+        verified: { type: boolean }
+        method: { type: [string, "null"], enum: [app, email, null] }
+        email_codes: { type: boolean, description: "This server can send codes by email" }
+
+    TwoStepCodeSent:
+      type: object
+      additionalProperties: false
+      required: [sent_to, expires_in_seconds]
+      properties:
+        sent_to: { type: string, description: "The address, partly hidden" }
+        expires_in_seconds: { type: integer }
+
+    TwoStepVerify:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, pattern: "^[0-9]{6}$" }
+
+    MemberNotice:
+      type: object
+      additionalProperties: false
+      required: [org_id, user_id]
+      properties:
+        org_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        assignment_id: { type: [string, "null"], format: uuid, description: "An area assignment to mention" }
+
+    NoticeResult:
+      type: object
+      additionalProperties: false
+      required: [sent, reason]
+      properties:
+        sent: { type: boolean }
+        reason: { type: [string, "null"], enum: [not_configured, rate_limited, no_email, send_failed, null] }

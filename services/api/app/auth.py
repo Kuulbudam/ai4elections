@@ -30,6 +30,14 @@ class CurrentUser:
     id: str
     email: str | None
     claims: dict[str, Any]
+    # True when the token itself proves two-step (authenticator app, "aal2"). False for a password-only
+    # token: the request then needs this sign-in session to have passed an emailed code (checked in deps).
+    two_step: bool = True
+
+    @property
+    def session_id(self) -> str | None:
+        sid = self.claims.get("session_id")
+        return str(sid) if sid else None
 
 
 class JwksCache:
@@ -62,7 +70,7 @@ def _unauthenticated(message: str = "Missing or invalid access token") -> HTTPEx
     return HTTPException(status_code=401, detail=message)
 
 
-def verify_token(token: str) -> CurrentUser:
+def verify_token(token: str, *, allow_password_only: bool = False) -> CurrentUser:
     base = os.environ.get("SUPABASE_URL", "").rstrip("/")
     if not base:
         raise HTTPException(status_code=500, detail="server not configured")
@@ -91,18 +99,20 @@ def verify_token(token: str) -> CurrentUser:
         raise _unauthenticated() from exc
     if claims.get("role") != "authenticated":
         raise _unauthenticated()
-    if claims.get("aal") != "aal2":  # password alone is not enough: two-step verification is required
+    two_step = claims.get("aal") == "aal2"
+    if not two_step and not allow_password_only:  # password alone is not enough: two-step is required
         raise _unauthenticated("Complete two-step verification to continue")
-    return CurrentUser(id=str(claims["sub"]), email=claims.get("email"), claims=claims)
+    return CurrentUser(id=str(claims["sub"]), email=claims.get("email"), claims=claims, two_step=two_step)
 
 
 def current_user(request: Request) -> CurrentUser:
-    """FastAPI dependency."""
+    """FastAPI dependency. Password-only tokens pass here with two_step=False; deps.rate_limited_user then
+    requires an emailed code for this session, and only the two-step endpoints accept them as they are."""
     auth = request.headers.get("Authorization", "")
     scheme, _, token = auth.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise _unauthenticated()
-    return verify_token(token.strip())
+    return verify_token(token.strip(), allow_password_only=True)
 
 
 def member_role(conn, org_id: str, user_id: str) -> str | None:

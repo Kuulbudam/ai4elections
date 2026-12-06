@@ -38,6 +38,8 @@ function client(level: { currentLevel: string; nextLevel: string }, verifyError:
 afterEach(() => {
   cleanup()
   setSupabaseForTests(undefined)
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('two-step verification', () => {
@@ -69,5 +71,38 @@ describe('two-step verification', () => {
     fireEvent.change(await screen.findByLabelText('6-digit code'), { target: { value: '000000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/not correct or has expired/)
+  })
+
+  it('sends a code by email instead of a QR code, and accepts it', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.test')
+    let verified = false
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('/two-step/status')) return json({ verified, method: verified ? 'email' : null, email_codes: true })
+      if (url.endsWith('/two-step/email-code')) return json({ sent_to: 'a***e@example.test', expires_in_seconds: 600 })
+      if (url.endsWith('/two-step/email-code/verify')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ code: '123456' })
+        verified = true
+        return json({ verified: true, method: 'email', email_codes: true })
+      }
+      return json({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const c = client({ currentLevel: 'aal1', nextLevel: 'aal1' })
+    // once verified the app opens: any table read returns nothing
+    const empty: unknown = new Proxy(() => empty, {
+      get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: [], error: null, count: 0 }) : () => empty),
+    })
+    c.sb.from = vi.fn(() => empty)
+    setSupabaseForTests(c.sb as never)
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy()
+    expect(await screen.findByText(/We sent a 6-digit code to a\*\*\*e@example.test/)).toBeTruthy()
+    expect(screen.queryByAltText('QR code for your authenticator app')).toBeNull()
+    expect((screen.getByRole('button', { name: /Send a new code in/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Check your email' })).toBeNull())
+    expect(c.mfa.enroll).not.toHaveBeenCalled()
   })
 })

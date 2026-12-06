@@ -40,7 +40,11 @@ def transcribe(
     stt: speech.Transcriber | None = Depends(get_transcriber),
 ) -> Any:
     """Turn a short recording into text. The audio is not stored; the person checks the text before it is used."""
-    p = row_or_404(db.execute("SELECT org_id FROM public.projects WHERE id = %s", (str(body.project_id),)).fetchone())
+    p = row_or_404(
+        db.execute(
+            "SELECT org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL", (str(body.project_id),)
+        ).fetchone()
+    )
     authorize(db, str(p["org_id"]), user, SPEAKERS)
     try:
         audio = base64.b64decode(body.audio_base64, validate=True)
@@ -77,7 +81,9 @@ def ask(
     if (cached := idempotency.replay(db, user.id, idempotency_key, "POST /assistant/ask", body)) is not None:
         return cached
     p = row_or_404(
-        db.execute("SELECT id, org_id FROM public.projects WHERE id = %s", (str(body.project_id),)).fetchone()
+        db.execute(
+            "SELECT id, org_id FROM public.projects WHERE id = %s AND deleted_at IS NULL", (str(body.project_id),)
+        ).fetchone()
     )
     authorize(db, str(p["org_id"]), user, ASKERS)
     question = body.question.strip()

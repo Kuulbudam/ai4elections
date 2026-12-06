@@ -7,7 +7,7 @@ type Result = { data: unknown; error: null; count?: number }
 
 function query(result: Result, calls: string[][], table: string) {
   const q: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'order', 'in', 'range', 'limit', 'maybeSingle', 'insert', 'update', 'is']) {
+  for (const m of ['select', 'eq', 'order', 'in', 'range', 'limit', 'maybeSingle', 'single', 'insert', 'update', 'is']) {
     q[m] = (...args: unknown[]) => {
       calls.push([table, m, ...args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a)))])
       return q

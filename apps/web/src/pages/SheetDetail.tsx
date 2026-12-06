@@ -68,7 +68,7 @@ export default function SheetDetail() {
       </section>
     )
 
-  const editable = sheet.status === 'read' && (role === 'admin' || role === 'analyst' || role === 'researcher' || role === 'coordinator' || role === 'field_agent')
+  const editable = sheet.status === 'read' && (role === 'admin' || role === 'analyst' || role === 'coordinator' || role === 'field_agent')
   const conf = sheet.reading.confidence ?? {}
   const flag = (key: string, value: unknown) => {
     if (sheet.status !== 'read' || sheet.reading.status !== 'read') return null
