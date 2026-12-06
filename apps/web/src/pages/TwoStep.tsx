@@ -90,7 +90,7 @@ export function EmailCode({ hasApp }: { hasApp: boolean }) {
     setBusy(false)
   }
 
-  if (useApp) return <TwoStepChallenge />
+  if (useApp) return hasApp ? <TwoStepChallenge /> : <TwoStepEnrol />
   return (
     <TwoStepShell
       title="Check your email"
@@ -101,14 +101,10 @@ export function EmailCode({ hasApp }: { hasApp: boolean }) {
         <button type="button" className="text-link" onClick={() => void send()} disabled={wait > 0}>
           {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
         </button>
-        {hasApp && (
-          <>
-            {' · '}
-            <button type="button" className="text-link" onClick={() => setUseApp(true)}>
-              Use your authenticator app
-            </button>
-          </>
-        )}
+        {' · '}
+        <button type="button" className="text-link" onClick={() => setUseApp(true)}>
+          {hasApp ? 'Use your authenticator app' : 'Use an authenticator app instead'}
+        </button>
       </p>
     </TwoStepShell>
   )

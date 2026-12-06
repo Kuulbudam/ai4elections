@@ -77,6 +77,10 @@ def main() -> int:
                   json={"org_id": org, "election_name": "SYNTHETIC sheet check", "election_year": 2027,
                         "country": "Synthetica", "election_level": "other", "created_by": a["id"]}).json()[0]["id"]  # fmt: skip
     auth = {"Authorization": f"Bearer {a['token']}"}
+    # only field agents upload sheet photos; the admin confirms them
+    agent = L.make_user(http, "sheets-agent")
+    L.rest(http, a, "POST", "rpc/add_member", json={"p_org": org, "p_email": agent["email"], "p_role": "field_agent"})
+    agent_auth = {"Authorization": f"Bearer {agent['token']}"}
     up = api.post("/uploads", headers={**auth, "Idempotency-Key": f"ci-sheet-{L.RUN}"},
                   json={"project_id": proj, "dataset_name": "SYNTHETIC demo", "original_filename": "SYNTHETIC.csv",
                         "size_bytes": len(L.DEMO), "content_type": "text/csv", "source_type": "synthetic",
@@ -92,7 +96,7 @@ def main() -> int:
     def send(fig: dict, photo: bool = False) -> tuple[int, dict, float]:
         t0 = time.monotonic()
         img = photo_like(render(fig)) if photo else render(fig)
-        r = api.post("/sheets", headers=auth, json={"project_id": proj, "dataset_version_id": vid,
+        r = api.post("/sheets", headers=agent_auth, json={"project_id": proj, "dataset_version_id": vid,
                                                     "image_base64": base64.b64encode(img).decode()})  # fmt: skip
         return r.status_code, r.json(), time.monotonic() - t0
 

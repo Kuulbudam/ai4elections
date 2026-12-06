@@ -63,7 +63,8 @@ def make_user(http: httpx.Client, label: str) -> dict:
         f"{URL}/auth/v1/token?grant_type=password", headers={"apikey": ANON}, json={"email": email, "password": pw}
     )
     t.raise_for_status()
-    return {"id": r.json()["id"], "token": upgrade_to_aal2(http, URL, ANON, t.json()["access_token"])}
+    token = upgrade_to_aal2(http, URL, ANON, t.json()["access_token"])
+    return {"id": r.json()["id"], "email": email, "token": token}
 
 
 def rest(http, user, method, path, extra_headers=None, **kw):
