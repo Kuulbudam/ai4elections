@@ -34,7 +34,7 @@ URL = os.environ["SUPABASE_URL"].rstrip("/")
 ANON = os.environ["SUPABASE_ANON_KEY"]
 SERVICE = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 RUN = os.environ.get("GITHUB_RUN_ID") or secrets.token_hex(4)
-ROLES = ("admin", "analyst", "viewer")
+ROLES = ("admin", "analyst", "viewer", "coordinator")
 
 results: list[tuple[str, bool, str]] = []
 
@@ -125,7 +125,7 @@ def main() -> int:
                 check(f"create org {tag}", False, f"HTTP {r.status_code}: {r.text[:200]}")
                 return report()
             orgs[tag] = r.json()
-            for role in ("analyst", "viewer"):
+            for role in ("analyst", "viewer", "coordinator"):
                 r = http.post(
                     f"{URL}/rest/v1/rpc/add_member",
                     headers=user_headers(admin["token"]),
@@ -359,7 +359,7 @@ def main() -> int:
     check("escalation history cannot be edited", edit.status_code in (401, 403), f"HTTP {edit.status_code}")
 
     # --- 6c. hierarchy (Phase 15): an LGA coordinator gets the escalation first and sends it up to the admins
-    admin_a, coord = users[("a", "admin")], users[("a")]
+    admin_a, coord = users[("a", "admin")], users[("a", "coordinator")]
     r = http.post(f"{URL}/rest/v1/rpc/change_member_role", headers=user_headers(admin_a["token"]),
                   json={"p_org": orgs["a"], "p_user": coord["id"], "p_role": "coordinator"})  # fmt: skip
     area = {"org_id": orgs["a"], "user_id": coord["id"], "level": "lga", "state": "CI State", "lga": "CI LGA"}
@@ -383,12 +383,12 @@ def main() -> int:
     r = api.post(f"/findings/{f2}/reviews", headers=bearer("a", "analyst"),
                  json={"decision": "escalated", "reason": "CI: turnout needs the LGA coordinator."})  # fmt: skip
     e2 = r.json().get("escalation_id") if r.status_code == 201 else None
-    got = api.get(f"/escalations/{e2}", headers=bearer("a")).json() if e2 else {}
+    got = api.get(f"/escalations/{e2}", headers=bearer("a", "coordinator")).json() if e2 else {}
     seen = http.get(f"{URL}/rest/v1/notifications?select=kind&link=eq./escalations/{e2}",
                     headers=user_headers(coord["token"])).json()  # fmt: skip
     check("escalation goes to the LGA coordinator first, who is notified",
           got.get("current_level") == "lga" and got.get("can_send_up") is True and len(seen) == 1, str(got)[:160])  # fmt: skip
-    up = api.post(f"/escalations/{e2}/send-up", headers=bearer("a"),
+    up = api.post(f"/escalations/{e2}/send-up", headers=bearer("a", "coordinator"),
                   json={"note": "CI: needs the admins."})  # fmt: skip
     told = http.get(f"{URL}/rest/v1/notifications?select=kind&link=eq./escalations/{e2}",
                     headers=user_headers(admin_a["token"])).json()  # fmt: skip
@@ -423,7 +423,7 @@ def main() -> int:
           first.status_code == 201 and again.status_code == 200 and again.json().get("id") == body.get("id")
           and other.status_code == 403, f"first {first.status_code}, again {again.status_code}, other {other.status_code}")  # fmt: skip
     eid = body.get("escalation_id")
-    esc = api.get(f"/escalations/{eid}", headers=bearer("a")).json() if eid else {}
+    esc = api.get(f"/escalations/{eid}", headers=bearer("a", "coordinator")).json() if eid else {}
     check("a critical incident goes straight to the area coordinator",
           esc.get("current_level") == "lga" and esc.get("source_kind") == "field_report", str(esc)[:160])  # fmt: skip
     mine = api.get(f"/field-reports?project_id={projects['a']}", headers=agent_h).json().get("items", [])
