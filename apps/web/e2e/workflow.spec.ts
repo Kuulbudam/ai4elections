@@ -7,7 +7,6 @@ import { totp } from './totp'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DEMO = path.resolve(here, '../../../data/synthetic/SYNTHETIC_results_seed2026.csv')
-const SHEET = path.resolve(here, '../../../data/synthetic/SYNTHETIC_sheet_mismatch_row2.png')
 const DECLARED = path.resolve(here, '../../../data/synthetic/SYNTHETIC_declared_totals.csv')
 const SUPABASE_URL = process.env.SUPABASE_URL ?? ''
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
@@ -44,7 +43,12 @@ test('a new user runs the whole workflow on the deployed site', async ({ page })
   })
 
   await test.step('set up two-step verification with an authenticator code', async () => {
-    await expect(page.getByRole('heading', { name: 'Set up two-step verification' })).toBeVisible()
+    // With email set up the site first offers an emailed code; this test account has no real inbox.
+    const emailed = page.getByRole('heading', { name: 'Check your email' })
+    const qr = page.getByRole('heading', { name: 'Set up two-step verification' })
+    await expect(emailed.or(qr)).toBeVisible()
+    if (await emailed.isVisible()) await page.getByRole('button', { name: 'Use an authenticator app instead' }).click()
+    await expect(qr).toBeVisible()
     await page.getByText('Can’t scan? Enter this key instead').click()
     const secret = (await page.locator('code.secret').innerText()).trim()
     await page.getByLabel('6-digit code').fill(totp(secret))
@@ -147,22 +151,12 @@ test('a new user runs the whole workflow on the deployed site', async ({ page })
     await axe(page, 'report')
   })
 
-  await test.step('result sheet: AI reads a photo, a person confirms, mismatches are flagged', async () => {
+  await test.step('result sheets come from field agents; others are told where to find them', async () => {
+    // The photo reading itself is checked by the live sheet check, which uploads as a field agent.
     await page.goto(`${projectUrl}/sheets`)
     await expect(page.getByRole('heading', { name: /Result sheets/ })).toBeVisible()
-    await page.getByLabel(/Take a photo or choose one/).setInputFiles(SHEET)
-    const form = page.getByRole('form', { name: "Confirm the sheet's figures" })
-    await expect(form).toBeVisible({ timeout: 90_000 })
-    await expect(page.getByRole('img', { name: /Photo of the polling-unit result sheet/ })).toBeVisible()
-    await axe(page, 'sheet confirm')
-    // The sheet's code must be there for the comparison; type it if the AI could not read it.
-    const code = form.getByLabel('Polling unit code')
-    if (!(await code.inputValue())) await code.fill('SY-01-01-01-00002')
-    await form.getByRole('button', { name: 'Confirm and check' }).click()
-    await expect(page.getByRole('list', { name: 'Checks on this sheet' })).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('✗ Problem').first()).toBeVisible()
-    await expect(page.getByRole('link', { name: 'finding 1' })).toBeVisible()
-    await axe(page, 'sheet results')
+    await expect(page.getByText(/Field agents upload result sheets/)).toBeVisible()
+    await expect(page.getByLabel(/Take a photo or choose one/)).toHaveCount(0)
   })
 
   await test.step('collation check: declared totals vs the sum of their polling units', async () => {
