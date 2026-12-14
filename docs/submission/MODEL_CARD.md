@@ -11,8 +11,8 @@ prototype. Authors: Kuulbudam (team lead) and team.
 |---|---|---|
 | Data checks V001–V014 | Deterministic rules | Python, versioned |
 | Unusual results | Statistics | Robust z = 0.6745 × (x − median) / MAD; flag at ≥ 3.5; peer group ≥ 10 units |
-| Sheet reader (EC8A photo) | Vision language model | Groq vision model (Qwen 3.x or Llama 4, whichever is listed) first, Google Gemini Flash as backup |
-| Ask the data, findings summary | Language model with fixed lookups | Groq `openai/gpt-oss-120b` first, Gemini Flash as backup |
+| Sheet reader (EC8A photo) | Vision language model | Groq vision model (Qwen 3.x or Llama 4, whichever is listed) first, Google Gemini Flash as backup, Azure OpenAI (organisers' Azure credits) last |
+| Ask the data, findings summary | Language model with fixed lookups | Groq `openai/gpt-oss-120b` first, Gemini Flash as backup, Azure OpenAI last |
 | Voice | Speech to text | Groq `whisper-large-v3`, Gemini as backup; phone's own voice reads answers |
 
 ## Intended use

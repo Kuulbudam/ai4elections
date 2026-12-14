@@ -1,9 +1,11 @@
 """Chat model access. Any OpenAI-compatible chat-completions endpoint with tool calling works.
 
-Two free providers can be set up; when the first is busy, out of quota or down, the next one answers:
+Up to three providers can be set up; when the first is busy, out of quota or down, the next one answers:
 * Groq: LLM_API_KEY (LLM_BASE_URL, LLM_MODEL optional);
-* Google Gemini: GEMINI_API_KEY (GEMINI_MODEL optional), through Gemini's OpenAI-compatible endpoint.
-AI_PROVIDER_ORDER (default "groq,gemini") sets which is tried first. Keys are read on the server only and are
+* Google Gemini: GEMINI_API_KEY (GEMINI_MODEL optional), through Gemini's OpenAI-compatible endpoint;
+* Azure OpenAI (paid from credits, so last by default): AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and
+  AZURE_OPENAI_DEPLOYMENT (AZURE_OPENAI_VISION_DEPLOYMENT optional), through Azure's OpenAI-compatible v1 API.
+AI_PROVIDER_ORDER (default "groq,gemini,azure") sets which is tried first. Keys are read on the server only and are
 never logged or returned.
 """
 
@@ -237,8 +239,24 @@ def providers() -> list[dict[str, str]]:
         found["gemini"] = {"provider": "gemini", "key": key, "base": GEMINI_BASE_URL,
                            "model": os.environ.get("GEMINI_MODEL", "").strip(),
                            "vision_model": os.environ.get("GEMINI_VISION_MODEL", "").strip()}  # fmt: skip
-    order = [p.strip().lower() for p in os.environ.get("AI_PROVIDER_ORDER", "groq,gemini").split(",")]
-    return [found[p] for p in dict.fromkeys(order + ["groq", "gemini"]) if p in found]
+    endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT", "").strip()
+    key = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
+    deployment = os.environ.get("AZURE_OPENAI_DEPLOYMENT", "").strip()
+    if endpoint and key and deployment:  # Azure needs the deployment name; it cannot be chosen from a list
+        vision = os.environ.get("AZURE_OPENAI_VISION_DEPLOYMENT", "").strip() or deployment
+        found["azure"] = {"provider": "azure", "key": key, "base": azure_base_url(endpoint), "model": deployment,
+                          "vision_model": vision}  # fmt: skip
+    order = [p.strip().lower() for p in os.environ.get("AI_PROVIDER_ORDER", "groq,gemini,azure").split(",")]
+    return [found[p] for p in dict.fromkeys(order + ["groq", "gemini", "azure"]) if p in found]
+
+
+def azure_base_url(endpoint: str) -> str:
+    """https://NAME.openai.azure.com (with or without a path) -> https://NAME.openai.azure.com/openai/v1"""
+    endpoint = endpoint.rstrip("/")
+    for tail in ("/openai/v1", "/openai"):
+        if endpoint.endswith(tail):
+            endpoint = endpoint[: -len(tail)]
+    return f"{endpoint}/openai/v1"
 
 
 def configured_model() -> ChatModel | None:
