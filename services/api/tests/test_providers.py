@@ -26,6 +26,10 @@ def _clean_env(monkeypatch):
         "GEMINI_MODEL",
         "GEMINI_VISION_MODEL",
         "AI_PROVIDER_ORDER",
+        "AZURE_OPENAI_ENDPOINT",
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_OPENAI_DEPLOYMENT",
+        "AZURE_OPENAI_VISION_DEPLOYMENT",
     ):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(llm, "list_models", lambda k, b: [])
@@ -205,3 +209,24 @@ def test_when_the_newest_models_are_used_up_for_the_day_older_flash_models_still
 def test_gemini_candidates_fall_back_to_the_first_choice_when_the_list_cannot_be_read():
     assert llm.candidate_models("g", llm.GEMINI_BASE_URL, llm.PREFERRED_GEMINI_MODELS) == ["gemini-3.8-flash"]
     assert llm.GEMINI_BASE_URL not in llm._candidates
+
+
+def test_azure_is_the_last_backup_and_uses_the_deployment_name(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://eaas-ai.openai.azure.com/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "a")
+    monkeypatch.setenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini")
+    m = llm.configured_model()
+    assert isinstance(m, llm.FallbackChat)
+    last = m.models[-1]
+    assert last.base_url == "https://eaas-ai.openai.azure.com/openai/v1" and last.name == "gpt-4o-mini"
+    v = rd.configured_vision_model()
+    assert v.models[-1].base_url == last.base_url and v.models[-1].name == "gpt-4o-mini"
+
+
+def test_azure_needs_all_three_settings(monkeypatch):
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://eaas-ai.openai.azure.com/openai/v1/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "a")
+    assert llm.configured_model() is None
+    monkeypatch.setenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini")
+    assert llm.configured_model().base_url == "https://eaas-ai.openai.azure.com/openai/v1"
