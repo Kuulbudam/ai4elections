@@ -58,14 +58,14 @@ reader gives high/medium/low per figure and may say a sheet is unreadable. Ask t
 could not be matched to the data.
 
 ## Human oversight
-Nothing is final without a person: sheet figures are confirmed by a person; findings are reviewed by admins and
+Nothing is final without a person: sheet photos are sent by field agents and every figure is confirmed by a person; findings are reviewed by admins and
 analysts with a written reason; escalations go to the area coordinator, then up to admins. All decisions, AI
 questions and answers, and reports are append-only with a hash-chained audit trail.
 
 ## Ethical and legal considerations
 Nonpartisan by design: no party or candidate is favoured; the wording guard blocks fraud/rigging language in five
 languages. Data protection under NDPA 2023: minimal personal data (account email, observers' reports), row-level
-security per organisation, two-step sign-in, photos re-encoded without location metadata, submission packs list
+security per organisation, two-step sign-in (emailed code or authenticator app), photos re-encoded without location metadata, submission packs list
 observers by code, recordings not stored. Misuse risk: a flag shared as an accusation; mitigated by labels on every
 page and report.
 
